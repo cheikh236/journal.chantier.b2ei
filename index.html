@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Rapport de Chantier - Application Interactive</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Tailwind + Libs -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <!-- Tailwind config -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { primary: '#5D5CDE' }
+        }
+      },
+      darkMode: 'class'
+    }
+  </script>
+
+  <!-- ====== TON CSS (intégré) ====== -->
+  <style>
+/* Responsive design */
+/* Responsive Design */
+
+
+/* Pour les écrans petits (mobiles) */
+@media (max-width: 768px) {
+    body, html {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+    }
+
+    table {
+        font-size: 14px;
+        width: 100%;
+        display: block;
+        overflow-x: auto;
+    }
+
+    .cell-input {
+        font-size: 16px; /* évite le zoom sur mobile */
+        padding: 6px;
+    }
+
+    button {
+        width: 100%;
+        margin-top: 6px;
+    }
+
+    .section-header {
+        font-size: 16px;
+        padding: 6px;
+    }
+    .journal{
+        text-align: center;
+    }
+}
+
+
+/* Pour 425px */
+@media(max-width: 425px){
+    .tbw{
+        width: 25%;
+    }
+    .btc{
+        padding-top: 10px;
+    }
+    .btg{
+        text-align: center;
+    }
+    .ip{
+        width: 60%;
+    }
+}
+
+
+/* Pour les tablettes */
+@media (min-width: 769px) and (max-width: 1024px) {
+    table {
+        font-size: 15px;
+    }
+
+    button {
+        padding: 8px 12px;
+        font-size: 15px;
+    }
+}
+
+/* Pour forcer plein écran */
+html, body {
+    height: 100%;
+    width: 100%;
+    overflow-x: hidden;
+}
+
+
+/* ===== RAPPORT DE CHANTIER - STYLES CSS ===== */
+
+/* Base Styles */
+.cell-input {
+    border: 1px solid #e5e7eb;
+    padding: 4px 8px;
+    min-height: 24px;
+    width: 100%;
+    background: transparent;
+    transition: all 0.2s ease;
+}
+.cell-input:focus { outline: 2px solid #5D5CDE; border-color: #5D5CDE; transform: scale(1.01); }
+.dark .cell-input { border-color: #374151; color: #f9fafb; }
+.dark .cell-input:focus { border-color: #5D5CDE; }
+
+/* Section Headers */
+.section-header { background: #f3f4f6; font-weight: 600; padding: 8px; }
+.dark .section-header { background: #374151; color: #f9fafb; }
+
+/* Calculated Cells */
+.calculated-cell { background: #fef3c7; border: 2px solid #f59e0b; }
+.dark .calculated-cell { background: #451a03; border-color: #d97706; }
+
+/* Notifications System */
+.notification {
+    position: fixed; top: 20px; right: 20px; z-index: 1000; padding: 16px; border-radius: 8px; color: white;
+    font-weight: 500; max-width: 400px; animation: slideIn 0.3s ease-out; box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    backdrop-filter: blur(10px);
+}
+.notification.success { background: linear-gradient(135deg, #059669, #10b981); }
+.notification.error { background: linear-gradient(135deg, #dc2626, #ef4444); }
+.notification.warning { background: linear-gradient(135deg, #d97706, #f59e0b); }
+.notification.info { background: linear-gradient(135deg, #2563eb, #3b82f6); }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* Interactive Elements */
+.draggable-row { cursor: move; transition: all 0.2s ease; }
+
+/* Error States */
+.error-input { border-color: #dc2626 !important; background: rgba(220,38,38,0.1); animation: shake 0.5s ease-in-out; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+
+/* Search Highlights */
+.search-highlight { background: yellow; color: black; animation: highlight 2s ease-in-out; border: 2px solid #fbbf24; }
+.dark .search-highlight { background: #fbbf24; color: #1f2937; }
+@keyframes highlight { 0%{background:transparent} 50%{background:yellow} 100%{background:yellow} }
+
+/* Progress Elements */
+.progress-bar { height: 20px; background: #e5e7eb; border-radius: 10px; overflow: hidden; position: relative; }
+.progress-fill { height: 100%; background: linear-gradient(90deg,#10b981,#059669); transition: width 0.3s ease; position: relative; overflow: hidden; }
+.progress-fill::after {
+    content:''; position:absolute; top:0; left:0; bottom:0; right:0;
+    background: linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent);
+    animation: shimmer 2s infinite;
+}
+@keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+.dark .progress-bar { background: #374151; }
+
+/* Modal Styles */
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display:none; align-items:center; justify-content:center; z-index:1000; animation: fadeIn 0.3s ease-out; backdrop-filter: blur(5px); }
+.modal.open { display:flex; }
+.modal-content { background:white; border-radius:12px; padding:24px; max-width:90vw; max-height:90vh; overflow:auto; animation: scaleIn 0.3s ease-out; box-shadow:0 20px 50px rgba(0,0,0,0.3); }
+.dark .modal-content { background:#1f2937; color:#f9fafb; }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+@keyframes scaleIn { from{transform:scale(0.9);opacity:0} to{transform:scale(1);opacity:1} }
+
+/* Button Enhancements */
+button { transition: transform .2s ease, box-shadow .2s ease; position: relative; overflow: hidden; }
+button:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+button:active { transform: translateY(0); }
+button::before { content:''; position:absolute; top:50%; left:50%; width:0; height:0; background:rgba(255,255,255,0.3); border-radius:50%; transform:translate(-50%,-50%); transition: width .6s, height .6s; }
+button:active::before { width:300px; height:300px; }
+
+/* Table Enhancements */
+table { border-collapse: collapse; border-spacing: 0; }
+table th, table td { border: 1px solid #e5e7eb; transition: background 0.2s ease; }
+.dark table th, .dark table td { border-color: #374151; }
+
+/* Loading States */
+.loading { position: relative; pointer-events: none; }
+.loading::after {
+  content:''; position:absolute; top:50%; left:50%; width:20px; height:20px; margin:-10px 0 0 -10px;
+  border:2px solid #5D5CDE; border-top:2px solid transparent; border-radius:50%; animation: spin 1s linear infinite;
+}
+@keyframes spin { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
+
+/* Status Indicators */
+.status-indicator { display:inline-flex; align-items:center; padding:4px 8px; border-radius:20px; font-size:12px; font-weight:500; }
+.status-indicator.online { background: rgba(16,185,129,0.1); color:#059669; }
+.status-indicator.offline { background: rgba(239,68,68,0.1); color:#dc2626; }
+.status-indicator.syncing { background: rgba(245,158,11,0.1); color:#d97706; }
+
+/* Responsive/Print/Scrollbar/Accessibility (inchangés) */
+@media (max-width:768px){ .container{padding:8px} .notification{right:8px; left:8px; max-width:none} .modal-content{margin:16px; max-width:calc(100vw - 32px)} table{font-size:14px} .cell-input{font-size:16px}}
+@media print{
+  .bg-primary, button, .notification, .modal { display:none!important; }
+  .container{max-width:none; margin:0; padding:0}
+  .cell-input{border:1px solid #000; background:#fff; color:#000}
+  .section-header{background:#f0f0f0; color:#000}
+}
+::-webkit-scrollbar{ width:8px; height:8px }
+::-webkit-scrollbar-track{ background:#f1f5f9; border-radius:4px }
+::-webkit-scrollbar-thumb{ background:#cbd5e1; border-radius:4px }
+::-webkit-scrollbar-thumb:hover{ background:#94a3b8 }
+.dark ::-webkit-scrollbar-track{ background:#1e293b }
+.dark ::-webkit-scrollbar-thumb{ background:#475569 }
+.dark ::-webkit-scrollbar-thumb:hover{ background:#64748b }
+@media (prefers-reduced-motion: reduce){ *{animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important} }
+*:focus{ outline:2px solid #5D5CDE; outline-offset:2px }
+@media (prefers-contrast: high){ .cell-input{border-width:2px} button{border:2px solid currentColor} }
+.fade-in{ animation: fadeInShort .5s ease-out }
+@keyframes fadeInShort{from{opacity:0} to{opacity:1}}
+.slide-up{ animation: slideUp .3s ease-out }
+@keyframes slideUp{ from{transform:translateY(20px); opacity:0} to{transform:translateY(0); opacity:1} }
+.bounce{ animation: bounce .5s ease-out }
+@keyframes bounce{0%,20%,53%,80%,100%{transform:translate3d(0,0,0)} 40%,43%{transform:translate3d(0,-8px,0)} 70%{transform:translate3d(0,-4px,0)} 90%{transform:translate3d(0,-2px,0)} }
+  </style>
+</head>
+<body class="bg-white text-gray-900">
+  <div id="app" class="container mx-auto p-4 max-w-7xl">
+
+    <!-- HEADER -->
+    <div class="bg-primary text-white p-6 rounded-lg mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between">
+        <div class="journal">
+          <h1 class="text-2xl font-bold mb-2">JOURNAL DE CHANTIER</h1>
+          <p class="text-lg">Rapport journalier des travaux de B2EI </p>
+        </div>
+        <div class="mt-4 lg:mt-0 flex flex-wrap gap-2">
+          <button id="btnSearch" class="px-3 py-2 bg-white/20 hover:bg-white/30 rounded text-sm">🔍 Rechercher</button>
+          <button id="btnAutosave" class="px-3 py-2 bg-white/20 hover:bg-white/30 rounded text-sm">💾 Auto-save</button>
+          <button id="btnCharts" class="px-3 py-2 bg-white/20 hover:bg-white/30 rounded text-sm">📊 Graphiques</button>
+          <button id="btnValidate" class="px-3 py-2 bg-white/20 hover:bg-white/30 rounded text-sm">✓ Valider</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATUS BAR -->
+    <div class="bg-gray-100 p-3 rounded-lg mb-6 flex flex-wrap items-center justify-between text-sm bts">
+      <div class="flex items-center space-x-4">
+        <span id="statusIndicator" class="flex items-center">
+          <span class="w-3 h-3 bg-green-500 rounded-full mr-2"></span> Synchronisé
+        </span>
+        <span id="lastSaved">Dernière sauvegarde: --</span>
+        <span id="wordCount">Mots: 0</span>
+      </div>
+      <div class="flex items-center space-x-2 btc">
+        <button id="btnUndo" class="p-1 hover:bg-gray-200 rounded" title="Annuler (Ctrl+Z)">↶</button>
+        <button id="btnRedo" class="p-1 hover:bg-gray-200 rounded" title="Refaire (Ctrl+Y)">↷</button>
+        <span class="text-xs bg-primary text-white px-2 py-1 rounded btg">Complété: <span id="completionPercentage">0%</span></span>
+      </div>
+    </div>
+
+    <!-- INFOS -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+      <div class="bg-gray-50 p-4 rounded-lg">
+        <h3 class="font-semibold mb-3 text-primary">Informations Générales</h3>
+        <div class="space-y-2">
+          <div class="flex items-center">
+            <label class="w-32 text-sm font-medium">Date:</label>
+            <input type="date" id="date" class="cell-input flex-1 text-base" id="info_date">
+          </div>
+          <div class="flex items-center">
+            <label class="w-32 text-sm font-medium">Lieu de travail:</label>
+            <input type="text" id="lieu" class="cell-input flex-1 text-base" placeholder="Lieu de travail" id="info_lieu">
+          </div>
+          <div class="flex items-center">
+            <label class="w-32 text-sm font-medium">N°FRJ:</label>
+            <input type="text" id="numFRJ" class="cell-input flex-1 text-base" placeholder="N°FRJ" id="info_frj">
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-gray-50 p-4 rounded-lg">
+        <h3 class="font-semibold mb-3 text-primary">Responsables</h3>
+        <div class="space-y-2">
+          <div class="flex items-center">
+            <label class="w-32 text-sm font-medium">Chargé de Projet:</label>
+            <input type="text" id="chargeProjet" class="cell-input flex-1 text-base" placeholder="Nom du chargé de projet" id="info_charger_projet">
+          </div>
+          <div class="flex items-center">
+            <label class="w-32 text-sm font-medium">Contact:</label>
+            <input type="text" id="contact" class="cell-input flex-1 text-base" placeholder="Contact" id="info_contact">
+          </div>
+          <div class="flex items-center">
+            <label class="w-32 text-sm font-medium">Plan/Doc n°:</label>
+            <input type="text" id="planDoc" class="cell-input flex-1 text-base" placeholder="Plan/Doc n°" id="info_doc">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOYENS HUMAINS -->
+    <div class="bg-gray-50 p-6 rounded-lg mb-6">
+      <h3 class="font-semibold mb-4 text-primary text-lg">1. Moyens Humains</h3>
+      <div class="mb-4">
+        <h4 class="font-medium mb-2">ENCADREMENTS</h4>
+        <div class="grid grid-cols-3 gap-4">
+          <div class="flex items-center"><label class="w-24 text-sm">Chef de chantier:</label><input type="number" id="chefChantier" class="cell-input w-20 max-[425px]:w-12 text-base" value="1" min="0" id="encadrement_chef_chantier"></div>
+          <div class="flex items-center"><label class="w-24 text-sm">Technicien:</label><input type="number" id="technicien" class="cell-input w-20 max-[425px]:w-12 text-base" value="0" min="0" id="encadrement_technicien"></div>
+          <div class="flex items-center"><label class="w-24 text-sm">Manœuvre:</label><input type="number" id="manoeuvre" class="cell-input w-20 max-[425px]:w-12 text-base" value="0" min="0" id="encadrement_manoeuvre"></div>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <h4 class="font-medium mb-2">PERSONNEL</h4>
+        <div class="overflow-x-auto">
+          <table class="w-full md:table">
+            <thead>
+              <tr class="section-header">
+                <th class="border p-2 text-left w-1/2">PRÉNOMS & NOM</th>
+                <th class="border p-2 text-left w-1/4">QUALITÉ</th>
+                <th class="border p-2 text-left w-1/4">CONTACT</th>
+              </tr>
+            </thead>
+            <tbody id="personnelTable"></tbody>
+          </table>
+        </div>
+        <button id="btnAddPers" class="mt-2 px-4 py-2 bg-primary text-white rounded">Ajouter une ligne</button>
+      </div>
+    </div>
+
+    <!-- AVANCEMENT -->
+    <div class="bg-gray-50 p-6 rounded-lg mb-6">
+      <h3 class="font-semibold mb-4 text-primary text-lg">Avancement des Travaux</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full md:table">
+          <thead>
+            <tr class="section-header">
+              <th class="border p-2">Désignations</th>
+              <th class="border p-2">Total</th>
+              <th class="border p-2">Cumul Ant.</th>
+              <th class="border p-2">Jour</th>
+              <th class="border p-2">Cumul Actuel</th>
+              <th class="border p-2">Reste</th>
+              <th class="border p-2">Réalisé (%)</th>
+            </tr>
+          </thead>
+          <tbody id="workProgressTable"></tbody>
+        </table>
+      </div>
+      <button id="btnAddTask" class="mt-2 px-4 py-2 bg-primary text-white rounded">Ajouter une tâche</button>
+    </div>
+
+    <!-- MATERIELS -->
+    <div class="bg-gray-50 p-6 rounded-lg mb-6">
+      <h3 class="font-semibold mb-4 text-primary text-lg">3. Gestion Matériels sur Site</h3>
+
+      <div class="mb-6">
+        <h4 class="font-medium mb-2">Matériaux Prévus</h4>
+        <div class="overflow-x-auto">
+          <table class="w-full md:table">
+            <thead>
+              <tr class="section-header">
+                <th class="border p-2 tbw">Désignations</th><th class="border p-2">Unité</th><th class="border p-2">Qté</th>
+              </tr>
+            </thead>
+            <tbody id="materialsPlannedTable"></tbody>
+          </table>
+        </div>
+        <button id="btnAddMatPlan" class="mt-2 px-4 py-2 bg-primary text-white rounded">Ajouter matériel</button>
+      </div>
+
+      <div class="mb-6">
+        <h4 class="font-medium mb-2">État des Livraisons du Jour</h4>
+        <div class="overflow-x-auto">
+          <table class="w-full  md:table">
+            <thead>
+              <tr class="section-header">
+                <th class="border p-2 tbw">Désignations</th><th class="border p-2">Unité</th><th class="border p-2">Qté</th>
+              </tr>
+            </thead>
+            <tbody id="deliveriesTable"></tbody>
+          </table>
+        </div>
+        <button id="btnAddDelivery" class="mt-2 px-4 py-2 bg-primary text-white rounded">Ajouter livraison</button>
+      </div>
+
+      <div class="mb-6">
+        <h4 class="font-medium mb-2">Reste en Stock</h4>
+        <div class="overflow-x-auto">
+          <table class="w-full md:table">
+            <thead>
+              <tr class="section-header w-full">
+                <th class="border p-2 tbw">Désignations</th><th class="border p-2">Unité</th><th class="border p-2">Qté</th>
+              </tr>
+            </thead>
+            <tbody id="stockTable"></tbody>
+          </table>
+        </div>
+        <button id="btnAddStock" class="mt-2 px-4 py-2 bg-primary text-white rounded">Ajouter stock</button>
+      </div>
+    </div>
+
+    <!-- AUTRES -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <div class="bg-gray-50 p-6 rounded-lg">
+        <h3 class="font-semibold mb-4 text-primary">6. Incidents Divers</h3>
+        <textarea id="incidents" class="cell-input w-full h-24 text-base resize-none" placeholder="Décrire les incidents..." id="info_incident"></textarea>
+      </div>
+      <div class="bg-gray-50 p-6 rounded-lg">
+        <h3 class="font-semibold mb-4 text-primary">7. Observations Imposées à l'Entreprise</h3>
+        <textarea id="observations" class="cell-input w-full h-24 text-base resize-none" placeholder="Observations..." id="info_observation"></textarea>
+      </div>
+      <div class="bg-gray-50 p-6 rounded-lg">
+        <h3 class="font-semibold mb-4 text-primary">8. Difficultés Rencontrées</h3>
+        <textarea id="difficulties" class="cell-input w-full h-24 text-base resize-none" placeholder="Difficultés..." id="info_difficulte"></textarea>
+      </div>
+      <div class="bg-gray-50 p-6 rounded-lg">
+        <h3 class="font-semibold mb-4 text-primary">9. Autres Informations</h3>
+        <textarea id="otherInfo" class="cell-input w-full h-24 text-base resize-none" placeholder="Autres informations..." id="info_autres"></textarea>
+      </div>
+    </div>
+
+    <!-- PREVISIONS -->
+    <div class="bg-gray-50 p-6 rounded-lg mb-6">
+      <h3 class="font-semibold mb-4 text-primary text-lg">10. Prévision des Travaux</h3>
+      <div class="space-y-2" id="forecastsList">
+        <div class="flex items-center"><span class="w-8 text-center">1.</span><input type="text" class="cell-input flex-1 text-base" placeholder=" Ex: Puits de terre des nouveaux postes HTA/BT" id="info_prevision"></div>
+      </div>
+      <button id="btnAddForecast" class="mt-2 px-4 py-2 bg-primary text-white rounded">Ajouter prévision</button>
+    </div>
+
+    <!-- SIGNATURES -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+      <div class="bg-gray-50 p-4 rounded-lg">
+        <h4 class="font-semibold mb-3 text-primary">Entreprise</h4>
+        <div class="space-y-2">
+          <input type="text" placeholder="Nom" class="cell-input w-full text-base" id="signature_entreprise">
+          <input type="text" placeholder="Qualité" class="cell-input w-full text-base" id="qualite_entreprise">
+          <input type="date" class="cell-input w-full text-base" id="signature_date_entreprise">
+          <input type="text" class="h-16 border-2 border-dashed border-gray-300 rounded flex items-center justify-center text-sm text-gray-500 w-full text-center" id="visa_entreprise" placeholder="Pour le visa entrez votre nom ">
+  
+        </div>
+      </div>
+      <div class="bg-gray-50 p-4 rounded-lg">
+        <h4 class="font-semibold mb-3 text-primary">Assistance Technique</h4>
+        <div class="space-y-2">
+          <input type="text" placeholder="Nom" class="cell-input w-full text-base" id="signature_assistance">
+          <input type="text" placeholder="Qualité" class="cell-input w-full text-base" id="qualite_assistance">
+          <input type="date" class="cell-input w-full text-base" id="signature_date_assistance">
+          <input type="text" class="h-16 border-2 border-dashed border-gray-300 rounded flex items-center justify-center text-sm text-gray-500 w-full text-center" id="visa_assistance" placeholder="Pour le visa entrez votre nom ">
+        </div>
+      </div>
+      <div class="bg-gray-50 p-4 rounded-lg">
+        <h4 class="font-semibold mb-3 text-primary">Contrôle</h4>
+        <div class="space-y-2">
+          <input type="text" placeholder="Nom" class="cell-input w-full text-base" id="signature_controle">
+          <input type="text" placeholder="Qualité" class="cell-input w-full text-base" id="qualite_controle">
+          <input type="date" class="cell-input w-full text-base" id="date_controle">
+          <input type="text" class="h-16 border-2 border-dashed border-gray-300 rounded flex items-center justify-center text-sm text-gray-500 w-full text-center" id="visa_controle" placeholder="Pour le visa entrez votre nom ">
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIONS -->
+    <div class="bg-gray-50 p-6 rounded-lg mb-24">
+      <h3 class="font-semibold mb-4 text-primary">Actions et Export</h3>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <button id="btnExportExcel" class="px-4 py-3 bg-green-600 text-white rounded-lg">📊 Export Excel</button>
+        <button id="btnExportPDF" class="px-4 py-3 bg-red-600 text-white rounded-lg">📄 Export PDF</button>
+        <button id="btnImport" class="px-4 py-3 bg-blue-600 text-white rounded-lg">📁 Importer</button>
+        <button id="btnDuplicate" class="px-4 py-3 bg-purple-600 text-white rounded-lg">📋 Dupliquer</button>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
+        <button id="btnEmail" class="px-4 py-3 bg-yellow-600 text-white rounded-lg">✉ Envoyer par Email</button>
+        <button id="btnSaveTemplate" class="px-4 py-3 bg-indigo-600 text-white rounded-lg">🎯 Sauver Template</button>
+        <button id="saveBtn" class="px-4 py-3 bg-primary text-white rounded-lg">💾 Sauvegarder</button>
+      </div>
+    </div>
+
+    <!-- Hidden file input -->
+    <input type="file" id="fileInput" accept=".json,.xlsx,.csv" class="hidden" />
+
+    <!-- Search Modal -->
+    <div id="searchModal" class="modal">
+      <div class="modal-content max-w-xl w-full">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg font-semibold">Rechercher</h3>
+          <button onclick="closeSearchModal()" class="px-2 py-1 rounded bg-gray-100">✕</button>
+        </div>
+        <input id="searchQuery" type="text" placeholder="Tapez un mot-clé..." class="cell-input w-full mb-3" />
+        <div class="text-sm text-gray-600 mb-4">La recherche met en surbrillance les champs correspondants.</div>
+        <div class="flex justify-end gap-2">
+          <button onclick="clearSearch()" class="px-3 py-2 rounded bg-gray-200">Effacer</button>
+          <button onclick="runSearch()" class="px-3 py-2 rounded bg-primary text-white">Rechercher</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chart Modal -->
+    <div id="chartModal" class="modal">
+      <div class="modal-content max-w-3xl w-full">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg font-semibold">Graphiques d’avancement</h3>
+          <button onclick="closeChartModal()" class="px-2 py-1 rounded bg-gray-100">✕</button>
+        </div>
+        <canvas id="progressChart" height="120"></canvas>
+      </div>
+    </div>
+
+    <!-- Notifications container -->
+    <div id="notifications"></div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  </div>
+
+  <!-- ====== JS ====== -->
+   <script src="script.js"></script>
+   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+
+  <script>
+/* ---------- UTILITAIRES UI ---------- */
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function notify(msg, type='info', timeout=2500){
+  const n = document.createElement('div');
+  n.className = 'notification ' + type;
+  n.textContent = msg;
+  $('#notifications').appendChild(n);
+  setTimeout(()=> n.remove(), timeout);
+}
+
+
+
+
+
+
+
+/* ---------- ETAT & UNDO/REDO ---------- */
+let undoStack = [];
+let redoStack = [];
+const snapshot = () => {
+  const data = collectAllData();
+  undoStack.push(JSON.stringify(data));
+  if (undoStack.length > 50) undoStack.shift();
+  redoStack = [];
+}
+function undo(){
+  if (!undoStack.length) return notify('Rien à annuler','warning');
+  const current = JSON.stringify(collectAllData());
+  redoStack.push(current);
+  const prev = undoStack.pop();
+  applyAllData(JSON.parse(prev));
+  notify('Annulé','info');
+}
+function redo(){
+  if (!redoStack.length) return notify('Rien à refaire','warning');
+  const next = redoStack.pop();
+  undoStack.push(JSON.stringify(collectAllData()));
+  applyAllData(JSON.parse(next));
+  notify('Refait','info');
+}
+
+/* ---------- ECOUTEURS GLOBAUX ---------- */
+document.addEventListener('input', () => {
+  updateWordCount();
+  updateCompletion();
+  debounceAutoSave();
+});
+document.addEventListener('keydown', (e)=>{
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='y'){ e.preventDefault(); redo(); }
+});
+
+/* ---------- INIT TABLES ---------- */
+function makeInput(type='text'){ const i=document.createElement('input'); i.type=type; i.className='cell-input text-sm'; return i; }
+function addRow(cells, tbody){
+  const tr = document.createElement('tr'); tr.className='draggable-row';
+  cells.forEach(c=>{ const td=document.createElement('td'); td.className='border p-2'; td.appendChild(c); tr.appendChild(td); });
+  tbody.appendChild(tr);
+  snapshot();
+}
+function addPersonnelRow(){
+  const t = $('#personnelTable');
+  addRow([makeInput(),makeInput(),makeInput()], t);
+}
+function addWorkProgressRow() {
+  const t = $('#workProgressTable');
+
+  // Création des champs
+  const designation = makeInput('text');
+
+  const total = makeInput('number');
+  total.min = 0;
+  total.step = 0.01;
+
+  const cumulAnt = makeInput('number');
+  cumulAnt.min = 0;
+  cumulAnt.step = 0.01;
+
+  const jour = makeInput('number');
+  jour.min = 0;
+  jour.step = 0.01;
+
+  const cumulActuel = makeInput('number');
+  cumulActuel.readOnly = true;
+
+  const reste = makeInput('number');
+  reste.readOnly = true;
+
+  const pct = makeInput('text');
+  pct.readOnly = true;
+
+  // Fonction de calcul automatique
+  function calculer() {
+    const totalVal = parseFloat(total.value) || 0;
+    const cumulAntVal = parseFloat(cumulAnt.value) || 0;
+    const jourVal = parseFloat(jour.value) || 0;
+
+    const cumulActuelVal = cumulAntVal + jourVal;
+    cumulActuel.value = cumulActuelVal.toFixed(2);
+
+    const resteVal = totalVal - cumulActuelVal;
+    reste.value = resteVal.toFixed(2);
+
+    const pctVal = totalVal > 0 ? (cumulActuelVal / totalVal) * 100 : 0;
+    pct.value = pctVal.toFixed(2) + " %";
+  }
+
+  // Écouteurs pour recalcul
+  [total, cumulAnt, jour].forEach(input => {
+    input.addEventListener('input', calculer);
+  });
+
+  // Ajout de la ligne au tableau
+  addRow([designation, total, cumulAnt, jour, cumulActuel, reste, pct], t);
+}
+
+function addMaterialsPlannedRow(){ const t=$('#materialsPlannedTable');
+  addRow([makeInput(),makeInput(),makeInput('number')], t);
+}
+function addDeliveryRow(){ const t=$('#deliveriesTable');
+  addRow([makeInput(),makeInput(),makeInput('number')], t);
+}
+function addStockRow(){ const t=$('#stockTable');
+  addRow([makeInput(),makeInput(),makeInput('number')], t);
+}
+function addForecastRow(){
+  const list = $('#forecastsList');
+  const idx = list.children.length + 1;
+  const wrap = document.createElement('div'); wrap.className='flex items-center';
+  const lab = document.createElement('span'); lab.className='w-8 text-center'; lab.textContent = idx+'.';
+  const inp = makeInput('text'); inp.classList.add('flex-1','text-base');
+  wrap.append(lab, inp); list.appendChild(wrap);
+  snapshot();
+}
+
+/* ---------- BOUTONS HEADER ---------- */
+function showSearchModal(){ $('#searchModal').classList.add('open'); $('#searchQuery').focus(); }
+function closeSearchModal(){ $('#searchModal').classList.remove('open'); clearHighlights(); }
+function runSearch(){
+  clearHighlights();
+  const q = $('#searchQuery').value.trim().toLowerCase();
+  if (!q) return;
+  const inputs = $$('input, textarea');
+  let hits = 0;
+  inputs.forEach(el=>{
+    if ((el.value||'').toLowerCase().includes(q)) {
+      el.classList.add('search-highlight');
+      hits++;
+    }
+  });
+  notify(`${hits} correspondance(s) trouvée(s)`, 'info');
+}
+function clearHighlights(){ $$('input, textarea').forEach(el=>el.classList.remove('search-highlight')); }
+function clearSearch(){ $('#searchQuery').value=''; clearHighlights(); }
+
+let autosaveTimer=null;
+function debounceAutoSave(){ clearTimeout(autosaveTimer); autosaveTimer=setTimeout(autoSave, 800); }
+function autoSave(){
+  const data = collectAllData();
+  localStorage.setItem('rapportChantier.autosave', JSON.stringify(data));
+  $('#lastSaved').textContent = 'Dernière sauvegarde: ' + new Date().toLocaleString();
+  notify('Sauvegarde automatique effectuée','success');
+}
+
+let chartInstance=null;
+function showProgressChart(){
+  const modal = $('#chartModal'); modal.classList.add('open');
+  const ctx = $('#progressChart').getContext('2d');
+  const pct = getCompletion();
+  const dataset = {
+    labels: ['Complétion', 'Reste'],
+    datasets: [{ data: [pct, 100-pct] }]
+  };
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'doughnut',
+    data: dataset,
+    options: { responsive: true, plugins:{ legend:{ position:'bottom' } } }
+  });
+}
+function closeChartModal(){ $('#chartModal').classList.remove('open'); }
+
+function validateForm(){
+  // Exemple de validations simples
+  const must = [$('#date'), $('#lieu'), $('#chargeProjet')];
+  let ok = true;
+  must.forEach(el=>{
+    if (!el.value) { el.classList.add('error-input'); ok=false; }
+    else el.classList.remove('error-input');
+  });
+  if (!ok) return notify('Veuillez remplir les champs requis','error');
+  notify('Formulaire valide ✅','success');
+}
+
+/* ---------- BARRE D’ETAT ---------- */
+function updateWordCount(){
+  const textInputs = $$('input[type="text"], textarea');
+  const words = textInputs.flatMap(el => (el.value||'').trim().split(/\s+/).filter(Boolean));
+  $('#wordCount').textContent = 'Mots: ' + words.length;
+}
+function getCompletion(){
+  const inputs = $$('input, textarea');
+  const fillable = inputs.filter(el => !el.type || ['text','number','date','textarea'].includes(el.type));
+  const total = fillable.length || 1;
+  const filled = fillable.filter(el => (el.value||'').toString().trim() !== '').length;
+  return Math.round((filled/total)*100);
+}
+function updateCompletion(){ const pct = getCompletion(); $('#completionPercentage').textContent = pct+'%'; }
+
+/* ---------- ACTIONS & EXPORT ---------- */
+function tableToArray(tbody){
+  return Array.from(tbody.querySelectorAll('tr')).map(tr =>
+    Array.from(tr.querySelectorAll('td')).map(td => {
+      const el = td.querySelector('input,textarea');
+      return el ? el.value : td.textContent.trim();
+    })
+  );
+}
+function collectAllData(){
+  return {
+    infos:{
+      date: $('#date').value, lieu: $('#lieu').value, numFRJ: $('#numFRJ').value,
+      chargeProjet: $('#chargeProjet').value, contact: $('#contact').value, planDoc: $('#planDoc').value
+    },
+    moyens:{
+      chef: $('#chefChantier').value, technicien: $('#technicien').value, manoeuvre: $('#manoeuvre').value,
+      personnel: tableToArray($('#personnelTable'))
+    },
+    avancement: tableToArray($('#workProgressTable')),
+    materiels:{
+      prevus: tableToArray($('#materialsPlannedTable')),
+      livraisons: tableToArray($('#deliveriesTable')),
+      stock: tableToArray($('#stockTable'))
+    },
+    textes:{
+      incidents: $('#incidents').value, observations: $('#observations').value,
+      difficulties: $('#difficulties').value, otherInfo: $('#otherInfo').value
+    },
+    previsions: Array.from($('#forecastsList').querySelectorAll('input')).map(i=>i.value)
+  };
+}
+function applyAllData(data){
+  // Infos
+  if (data.infos){
+    $('#date').value = data.infos.date||'';
+    $('#lieu').value = data.infos.lieu||'';
+    $('#numFRJ').value = data.infos.numFRJ||'';
+    $('#chargeProjet').value = data.infos.chargeProjet||'';
+    $('#contact').value = data.infos.contact||'';
+    $('#planDoc').value = data.infos.planDoc||'';
+  }
+  // Moyens
+  if (data.moyens){
+    $('#chefChantier').value = data.moyens.chef||'';
+    $('#technicien').value = data.moyens.technicien||'';
+    $('#manoeuvre').value = data.moyens.manoeuvre||'';
+    fillTable($('#personnelTable'), data.moyens.personnel||[], 6);
+  }
+  // Avancement
+  fillTable($('#workProgressTable'), data.avancement||[], 8);
+  // Matériels
+  if (data.materiels){
+    fillTable($('#materialsPlannedTable'), data.materiels.prevus||[], 8);
+    fillTable($('#deliveriesTable'), data.materiels.livraisons||[], 8);
+    fillTable($('#stockTable'), data.materiels.stock||[], 8);
+  }
+  // Textes
+  if (data.textes){
+    $('#incidents').value = data.textes.incidents||'';
+    $('#observations').value = data.textes.observations||'';
+    $('#difficulties').value = data.textes.difficulties||'';
+    $('#otherInfo').value = data.textes.otherInfo||'';
+  }
+  // Prévisions
+  const list = $('#forecastsList'); list.innerHTML='';
+  (data.previsions||[]).forEach((val,i)=>{
+    const wrap=document.createElement('div'); wrap.className='flex items-center';
+    const lab=document.createElement('span'); lab.className='w-8 text-center'; lab.textContent=(i+1)+'.';
+    const inp=makeInput('text'); inp.classList.add('flex-1','text-base'); inp.value=val||'';
+    wrap.append(lab,inp); list.appendChild(wrap);
+  });
+  updateWordCount(); updateCompletion();
+}
+function fillTable(tbody, rows, columns){
+  tbody.innerHTML='';
+  rows.forEach(r=>{
+    const cells=[];
+    for (let i=0;i<columns;i++){
+      const inp = makeInput((i>=2 && i<=6 && columns===8)?'number':'text');
+      inp.value = r[i] ?? '';
+      cells.push(inp);
+    }
+    addRow(cells, tbody);
+  });
+}
+
+/* Export Excel */
+function exportToExcel(){
+  const data = collectAllData();
+  const wb = XLSX.utils.book_new();
+
+  function sheetFrom2D(name, rows, headers){
+    const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    XLSX.utils.book_append_sheet(wb, sheet, name);
+  }
+
+  sheetFrom2D('Infos', Object.entries(data.infos).map(([k,v])=>[k,v]), ['Champ','Valeur']);
+  sheetFrom2D('Personnel', data.moyens.personnel, ['Nom/Prénom','Qualité','Contact']);
+  sheetFrom2D('Avancement', data.avancement, ['Item','Désignation','Total','Cumul','Jour','Reste','%']);
+  sheetFrom2D('Mat_Prevus', data.materiels.prevus, ['Item','Désig.','Unité','Qté','Item','Désig.','Unité','Qté']);
+  sheetFrom2D('Livraisons', data.materiels.livraisons, ['Item','Désig.','Unité','Qté','Item','Désig.','Unité','Qté']);
+  sheetFrom2D('Stock', data.materiels.stock, ['Item','Désig.','Unité','Qté','Item','Désig.','Unité','Qté']);
+  sheetFrom2D('Textes', Object.entries(data.textes), ['Bloc','Texte']);
+  sheetFrom2D('Prévisions', data.previsions.map((v,i)=>[i+1,v]), ['#','Texte']);
+
+  XLSX.writeFile(wb, `rapport_chantier_${new Date().toISOString().slice(0,10)}.xlsx`);
+  notify('Export Excel terminé','success');
+}
+
+/* Export PDF (capture de la page) */
+async function exportToPDF(){
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF('p','pt','a4');
+  const node = document.getElementById('app');
+  const canvas = await html2canvas(node, { scale: 2, useCORS: true });
+  const imgData = canvas.toDataURL('image/png');
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const imgWidth = pageWidth - 40; // marges
+  const imgHeight = canvas.height * imgWidth / canvas.width;
+
+  let y = 20;
+  let remaining = imgHeight;
+  let imgY = 20;
+
+  pdf.addImage(imgData, 'PNG', 20, imgY, imgWidth, imgHeight);
+  remaining -= pageHeight;
+  while (remaining > -pageHeight){
+    pdf.addPage();
+    imgY -= pageHeight;
+    pdf.addImage(imgData, 'PNG', 20, imgY, imgWidth, imgHeight);
+    remaining -= pageHeight;
+  }
+  pdf.save(`rapport_chantier_${new Date().toISOString().slice(0,10)}.pdf`);
+  notify('Export PDF terminé','success');
+}
+
+/* Import */
+function importFromFile(){ $('#fileInput').click(); }
+function handleFileImport(e){
+  const file = e.target.files[0];
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  const reader = new FileReader();
+
+  reader.onload = function(evt){
+    try{
+      if (ext === 'json'){
+        const data = JSON.parse(evt.target.result);
+        applyAllData(data);
+        notify('Import JSON effectué','success');
+      } else if (ext === 'xlsx'){
+        const wb = XLSX.read(evt.target.result, { type:'binary' });
+        // Simple reconstitution depuis quelques feuilles (souple)
+        const out = { infos:{}, moyens:{personnel:[]}, avancement:[], materiels:{prevus:[], livraisons:[], stock:[]}, textes:{}, previsions:[] };
+        const getSheet = (name)=> wb.Sheets[name] ? XLSX.utils.sheet_to_json(wb.Sheets[name], { header:1, defval:'' }) : null;
+
+        const infos = getSheet('Infos'); if (infos) infos.slice(1).forEach(r=> out.infos[r[0]]=r[1]);
+        const pers = getSheet('Personnel'); if (pers) out.moyens.personnel = pers.slice(1);
+        const avan = getSheet('Avancement'); if (avan) out.avancement = avan.slice(1);
+        const mp = getSheet('Mat_Prevus'); if (mp) out.materiels.prevus = mp.slice(1);
+        const liv = getSheet('Livraisons'); if (liv) out.materiels.livraisons = liv.slice(1);
+        const stk = getSheet('Stock'); if (stk) out.materiels.stock = stk.slice(1);
+        const txt = getSheet('Textes'); if (txt) txt.slice(1).forEach(r=> out.textes[r[0]]=r[1]);
+        const prev = getSheet('Prévisions'); if (prev) out.previsions = prev.slice(1).map(r=> r[1]);
+
+        applyAllData(out); notify('Import Excel effectué','success');
+      } else if (ext === 'csv'){
+        const rows = evt.target.result.split(/\r?\n/).map(l=> l.split(','));
+        // Par défaut: charger dans Avancement
+        applyAllData({ avancement: rows });
+        notify('Import CSV effectué (chargé dans Avancement)','success');
+      } else {
+        notify('Format non supporté','error');
+      }
+    } catch(err){ console.error(err); notify('Erreur import: '+err.message,'error'); }
+  };
+
+  if (ext==='xlsx') reader.readAsBinaryString(file);
+  else reader.readAsText(file);
+}
+
+/* Dupliquer */
+function duplicateReport(){
+  const data = collectAllData();
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'rapport_chantier_copie.json'; a.click();
+  URL.revokeObjectURL(url);
+  notify('Copie exportée (JSON)','success');
+}
+
+/* Email (prépare un email via mailto avec JSON compressé) */
+function emailReport(){
+  const data = encodeURIComponent(JSON.stringify(collectAllData()));
+  const subject = encodeURIComponent('Rapport de chantier');
+  const body = encodeURIComponent('Bonjour,\n\nVeuillez trouver ci-dessous les données du rapport (JSON encodé) :\n\n') + data;
+  window.location.href = `mailto:?subject=${subject}&body=${body}`;
+}
+
+/* Sauver Template (structure vide) */
+function saveTemplate(){
+  const empty = {
+    infos:{ date:'', lieu:'', numFRJ:'', chargeProjet:'', contact:'', planDoc:'' },
+    moyens:{ chef:'', technicien:'', manoeuvre:'', personnel:[] },
+    avancement:[], materiels:{ prevus:[], livraisons:[], stock:[] },
+    textes:{ incidents:'', observations:'', difficulties:'', otherInfo:'' },
+    previsions:[]
+  };
+  const blob = new Blob([JSON.stringify(empty,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='rapport_template.json'; a.click();
+  URL.revokeObjectURL(url);
+  notify('Template sauvegardé','success');
+}
+
+/* Sauver (export JSON des données courantes) */
+function saveData(){
+  const data = collectAllData();
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='rapport_chantier.json'; a.click();
+  URL.revokeObjectURL(url);
+  notify('Données sauvegardées (JSON)','success');
+}
+
+/* ---------- HOOKS BOUTONS ---------- */
+$('#btnSearch').onclick = showSearchModal;
+$('#btnAutosave').onclick = autoSave;
+$('#btnCharts').onclick = showProgressChart;
+$('#btnValidate').onclick = validateForm;
+
+$('#btnUndo').onclick = undo;
+$('#btnRedo').onclick = redo;
+
+$('#btnAddPers').onclick = addPersonnelRow;
+$('#btnAddTask').onclick = addWorkProgressRow;
+$('#btnAddMatPlan').onclick = addMaterialsPlannedRow;
+$('#btnAddDelivery').onclick = addDeliveryRow;
+$('#btnAddStock').onclick = addStockRow;
+$('#btnAddForecast').onclick = addForecastRow;
+
+$('#btnExportExcel').onclick = exportToExcel;
+$('#btnExportPDF').onclick = exportToPDF;
+$('#btnImport').onclick = importFromFile;
+$('#btnDuplicate').onclick = duplicateReport;
+$('#btnEmail').onclick = emailReport;
+$('#btnSaveTemplate').onclick = saveTemplate;
+$('#btnSave').onclick = saveData;
+
+$('#fileInput').addEventListener('change', handleFileImport);
+
+/* ---------- INIT PAGE ---------- */
+(function init(){
+  // Quelques lignes par défaut
+  addPersonnelRow(); addPersonnelRow();
+  addWorkProgressRow();
+  addMaterialsPlannedRow();
+  addDeliveryRow();
+  addStockRow();
+  updateWordCount(); updateCompletion();
+  snapshot();
+
+  // Restaurer autosave si présent
+  try{
+    const saved = localStorage.getItem('rapportChantier.autosave');
+    if (saved){ applyAllData(JSON.parse(saved)); notify('Brouillon restauré depuis l’auto-save','info'); }
+  }catch(e){}
+})();
+  </script>
+</body>
+</html>
